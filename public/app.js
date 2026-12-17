@@ -60,17 +60,13 @@ function showToast(message, isError = false) {
 }
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  const contentType = response.headers.get('content-type') || '';
-  const payload = contentType.includes('application/json') ? await response.json() : await response.text();
-  if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/api/auth/')) showLoginView();
-    throw new Error(payload?.error || `請求失敗（${response.status}）`);
+  if (!window.bookkeepingApi) throw new Error('Firebase 尚未初始化');
+  try {
+    return await window.bookkeepingApi(path, options);
+  } catch (error) {
+    if (error.status === 401 && !path.startsWith('/api/auth/')) showLoginView();
+    throw error;
   }
-  return payload;
 }
 
 function showLoginView() {
@@ -98,9 +94,46 @@ function bindAuthEvents() {
     try {
       await api('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) });
       showAppView();
+      $('#logoutButton').hidden = false;
       await loadData();
+      startCloudSync();
     } catch (error) {
-      $('#loginError').textContent = error.message;
+      if (document.body.classList.contains('authenticated')) {
+        const banner = $('#connectionBanner');
+        banner.textContent = `帳本讀取失敗：${error.message}`;
+        banner.hidden = false;
+        showToast(error.message, true);
+      } else {
+        $('#loginError').textContent = error.message;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#registerButton').addEventListener('click', async () => {
+    const form = $('#loginForm');
+    if (!form.reportValidity()) return;
+    const button = $('#registerButton');
+    const payload = Object.fromEntries(new FormData(form));
+    button.disabled = true;
+    $('#loginError').textContent = '';
+    try {
+      await api('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+      showAppView();
+      $('#logoutButton').hidden = false;
+      await loadData();
+      startCloudSync();
+      showToast('帳號已建立');
+    } catch (error) {
+      if (document.body.classList.contains('authenticated')) {
+        const banner = $('#connectionBanner');
+        banner.textContent = `帳本讀取失敗：${error.message}`;
+        banner.hidden = false;
+        showToast(error.message, true);
+      } else {
+        $('#loginError').textContent = error.message;
+      }
     } finally {
       button.disabled = false;
     }
@@ -675,6 +708,24 @@ function bindEvents() {
     }
   });
 
+  $('#exportJsonButton').addEventListener('click', async () => {
+    try {
+      const data = await api('/api/export.json');
+      downloadFile('bookkeeping-backup.json', JSON.stringify(data, null, 2), 'application/json');
+    } catch (error) {
+      showToast(error.message, true);
+    }
+  });
+
+  $('#exportCsvButton').addEventListener('click', async () => {
+    try {
+      const csv = await api('/api/export.csv');
+      downloadFile('bookkeeping.csv', csv, 'text/csv;charset=utf-8');
+    } catch (error) {
+      showToast(error.message, true);
+    }
+  });
+
   $('#resetDemoButton').addEventListener('click', async () => {
     if (!window.confirm('還原範例資料會取代目前所有資料，確定嗎？')) return;
     try {
@@ -708,7 +759,17 @@ function initTheme() {
   $('#themeButton').textContent = dark ? '☀️' : '🌙';
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+function downloadFile(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function initializeApp() {
   initTheme();
   $('#monthInput').value = state.month;
   bindEvents();
@@ -727,8 +788,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (error) {
     document.body.classList.remove('auth-checking');
     const banner = $('#connectionBanner');
-    banner.textContent = '此網址目前只提供靜態頁面，尚未連接記帳後端，因此無法載入或儲存資料。請部署並使用後端服務提供的網址。';
+    banner.textContent = `Firebase 連線失敗：${error.message}`;
     banner.hidden = false;
     showToast(`載入失敗：${error.message}`, true);
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeApp, { once: true });
+} else {
+  initializeApp();
+}

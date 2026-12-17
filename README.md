@@ -38,7 +38,7 @@ npm start
 http://127.0.0.1:3000
 ```
 
-第一次啟動會自動建立 `data/bookkeeping.sqlite`，並放入範例帳戶、分類、專案、範本與幾筆標示為「範例」的交易，方便先看介面。啟動時也會自動從舊版 `data/db.json` 遷移資料。可以在「帳戶 → 設定與資料」選擇：
+本機 Node.js API 第一次啟動會自動建立 `data/bookkeeping.sqlite`，並放入範例資料；啟動時也會自動從舊版 `data/db.json` 遷移。GitHub Pages 上的正式前端使用 Firebase，需依「雲端同步」章節設定 Firebase 網頁設定後才能登入與存取資料。
 
 - **還原範例資料**
 - **清空交易紀錄**（保留預設帳戶、分類與專案）
@@ -65,24 +65,28 @@ PORT=8080 HOST=127.0.0.1 npm start
 BOOKKEEPING_DB=/path/to/my-bookkeeping.sqlite npm start
 ```
 
-## 雲端部署（GitHub + Render）
+## 雲端同步（Firebase Spark 免費方案）
 
-專案提供 Docker 與 Render Blueprint 設定。將程式碼推送到 GitHub 後，在 Render 建立 Blueprint 並連接此 repository，即可由 GitHub 變更觸發自動部署。Render 的 Persistent Disk 需要付費 Web Service；此 Blueprint 使用 `starter` 方案，部署前請先確認 Render 當前價格。SQLite 檔案會寫入 `/var/data/bookkeeping.sqlite`；不要將資料庫放在容器一般檔案系統。由於 SQLite 與登入工作階段都在單一服務執行個體內，請勿水平擴充多個執行個體。
+GitHub Pages 只負責提供網頁；登入由 Firebase Authentication 處理，帳本資料存放在 Cloud Firestore。使用 Spark 免費方案時，在免費額度內不需付費；目前 Firestore 額度為每個專案 1 GiB、每日 50,000 次讀取與 20,000 次寫入。用量超額或 Firebase 方案條款變動可能讓服務暫停或需要升級，請定期檢查 Firebase Console 的用量。
 
-第一次部署前：
+### Firebase 初次設定
 
-1. 在目前使用的本機 APP「帳戶 → 設定與資料」下載 JSON 備份。
-2. 在 Render Blueprint 建立服務，設定 `APP_USERNAME` 與 `APP_PASSWORD`。密碼至少 12 個字元；`SESSION_SECRET` 會由 Blueprint 產生。
-3. 部署完成後，在三台裝置開啟 Render 提供的 HTTPS 網址，使用同一組帳密登入。
-4. 在雲端 APP 匯入先前下載的 JSON 備份。確認資料正確後，之後所有裝置都會共用雲端資料，畫面最多約 15 秒更新一次。
+1. 在 [Firebase Console](https://console.firebase.google.com/) 建立專案並選擇 Spark 免費方案。
+2. 在專案設定新增 Web App，將 Firebase 提供的 `apiKey`、`authDomain`、`projectId`、`appId` 填入 `public/firebase-config.js`。這些是瀏覽器應用程式設定，不是服務帳戶私鑰；**絕不要把服務帳戶 JSON 或私鑰放進 repository**。
+3. 到 **Authentication → Sign-in method** 啟用 **Email/Password**。
+4. 到 **Firestore Database** 建立資料庫，然後在 **Rules** 貼上並發布本專案的 `firestore.rules`。規則只允許使用者讀寫自己的 UID 文件；不可使用公開讀寫規則。
+5. 在 **Authentication → Settings → Authorized domains** 確認包含 `benson941206-beep.github.io`。
+6. 推送程式碼到 GitHub `main` 分支，並在 repository **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。完成後由 [GitHub Pages](https://benson941206-beep.github.io/bookkeeping/) 提供 APP。
+7. 在 APP 用 Email 建立帳號；其他裝置使用同一組 Email 與密碼登入，即可共用帳本。
 
-`data/bookkeeping.sqlite` 不會放入 GitHub。Render 的 Persistent Disk 會保留 SQLite 資料，但仍應定期從 APP 下載 JSON 備份。
+### 匯入現有 SQLite 帳本
 
-本機預設只監聽 `127.0.0.1`，不強制登入；若設定 `NODE_ENV=production` 或將服務綁定到非本機網路位址，啟動時會要求設定 `APP_USERNAME`、`APP_PASSWORD` 和 `SESSION_SECRET`，未設定則拒絕啟動。
+1. 在仍可存取舊 SQLite 資料的電腦啟動 `npm start`。
+2. 開啟 `http://127.0.0.1:3000/api/export.json`，將回應另存為 JSON 備份。
+3. 登入 Firebase 版 APP，前往「帳戶 → 設定與資料 → 匯入 JSON 備份」匯入。匯入會取代該 Firebase 帳號現有資料，請先確認選對帳號。
+4. 匯入完成後，在三台裝置都開啟同一個 GitHub Pages 網址並登入相同帳號。修改內容會定期同步。
 
-## GitHub Pages（靜態預覽）
-
-GitHub Pages workflow 會發布 `public/`，因此頁面入口是 `public/index.html`，不會再以 repository 根目錄的 README 作為首頁。推送到 `main` 後，需在 repository 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。GitHub Pages 只託管靜態檔案，不能執行 Node.js API 或 SQLite；要登入、記帳與同步，仍需部署後端並使用後端服務網址。
+每個帳號的帳本目前儲存在一份 Firestore 文件中，達到單文件容量限制時需調整資料結構；請定期下載 JSON 備份。
 
 ## 專案結構
 
@@ -92,18 +96,22 @@ Bookkeeping/
 ├── public/
 │   ├── index.html         # 單頁式介面
 │   ├── styles.css         # 響應式與深色模式樣式
-│   └── app.js             # 前端狀態、渲染與互動
+│   ├── app.js             # 前端狀態、渲染與互動
+│   ├── firebase-store.mjs # Firebase 登入、Firestore 存取與同步
+│   └── firebase-config.js # Firebase Web App 設定
+├── firestore.rules        # 使用者資料隔離規則
+├── firebase.json          # Firebase CLI 規則部署設定
 ├── test/
 │   └── server.test.js     # Node.js 內建測試
 ├── data/
 │   └── .gitkeep           # SQLite 資料庫不會提交到 Git
 ├── package.json
-├── Dockerfile             # 雲端容器部署
-├── render.yaml            # Render Blueprint
 └── README.md
 ```
 
-## API
+## 本機 API
+
+以下 Node.js API 保留供本機 SQLite 使用、備份與資料遷移。GitHub Pages 上的前端直接使用 Firebase Authentication 與 Firestore，不會呼叫這些 API。
 
 | 方法 | 路徑 | 說明 |
 | --- | --- | --- |
@@ -146,8 +154,9 @@ curl -X POST http://127.0.0.1:3000/api/transactions \
 
 - 資料預設儲存在本機 `data/bookkeeping.sqlite`
 - SQLite 資料庫與舊版 `data/db.json` 已加入 `.gitignore`，不會被提交到 GitHub
-- 可使用 `APP_USERNAME`、`APP_PASSWORD` 與 `SESSION_SECRET` 啟用共用帳號登入
-- 本機預設只監聽 `127.0.0.1`；公開部署需使用 HTTPS，並保護好帳號密碼與 `SESSION_SECRET`
+- 雲端前端使用 Firebase Authentication 和 Firestore 規則隔離每位使用者的資料
+- Firebase Web App 設定會出現在前端程式中；資料安全依賴 Firestore Security Rules，請勿設成公開讀寫
+- Spark 是有免費額度的方案，不代表無限用量；請留意 Firebase Console 的用量與方案
 - 建議定期使用「下載 JSON 備份」保存資料
 
 ## 後續可以擴充

@@ -45,7 +45,16 @@ test('health, state and homepage are available', async () => {
 
     const homepage = await fetch(`${base}/`);
     assert.equal(homepage.status, 200);
-    assert.match(await homepage.text(), /Bookkeeping/);
+    const html = await homepage.text();
+    assert.match(html, /Bookkeeping/);
+    assert.match(html, /firebase-bootstrap\.mjs/);
+
+    const firebaseModule = await fetch(`${base}/firebase-store.mjs`);
+    assert.equal(firebaseModule.status, 200);
+    assert.match(firebaseModule.headers.get('content-type'), /javascript/);
+
+    const firebaseConfig = await fetch(`${base}/firebase-config.js`);
+    assert.equal(firebaseConfig.status, 200);
   });
 });
 

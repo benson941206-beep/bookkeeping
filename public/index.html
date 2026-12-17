@@ -13,15 +13,16 @@
       <div class="brand-mark" aria-hidden="true">記</div>
       <p class="eyebrow">BOOKKEEPING</p>
       <h1>登入你的帳本</h1>
-      <p class="login-description">登入後即可在你的裝置間安全共用記帳資料。</p>
-      <label>帳號
-        <input name="username" autocomplete="username" required maxlength="120">
+      <p class="login-description">使用同一個 Email 帳號，就能在你的裝置間共用記帳資料。</p>
+      <label>Email
+        <input name="username" type="email" autocomplete="username" required maxlength="120">
       </label>
       <label>密碼
-        <input name="password" type="password" autocomplete="current-password" required>
+        <input name="password" type="password" autocomplete="current-password" required minlength="6">
       </label>
       <p id="loginError" class="login-error" role="alert"></p>
       <button id="loginSubmit" class="primary-button" type="submit">登入帳本</button>
+      <button id="registerButton" class="secondary-button" type="button">建立新帳號</button>
     </form>
   </section>
   <div id="connectionBanner" class="connection-banner" role="status" hidden></div>
@@ -227,8 +228,8 @@
           <button class="secondary-button" type="submit">儲存預算</button>
         </form>
         <div class="action-row">
-          <a class="secondary-button link-button" href="/api/export.csv">匯出 CSV</a>
-          <a class="secondary-button link-button" href="/api/export.json">下載 JSON 備份</a>
+          <button id="exportCsvButton" class="secondary-button" type="button">匯出 CSV</button>
+          <button id="exportJsonButton" class="secondary-button" type="button">下載 JSON 備份</button>
           <label class="secondary-button link-button file-label">
             匯入 JSON 備份
             <input id="importInput" type="file" accept="application/json,.json" hidden>
@@ -236,7 +237,7 @@
           <button id="resetDemoButton" class="secondary-button" type="button">還原範例資料</button>
           <button id="resetEmptyButton" class="danger-button" type="button">清空交易紀錄</button>
         </div>
-        <p class="muted">目前是本機單人版，沒有登入功能。請不要在未加驗證的情況下直接公開到網際網路。</p>
+        <p class="muted">帳本資料存放於 Firebase Firestore，只能由登入中的帳號存取。建議定期下載 JSON 備份。</p>
       </section>
     </section>
   </main>
@@ -338,6 +339,7 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js" defer></script>
+  <script src="./firebase-config.js"></script>
+  <script type="module" src="./firebase-bootstrap.mjs"></script>
 </body>
 </html>

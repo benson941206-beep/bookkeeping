@@ -1,8 +1,0 @@
-.git
-.github
-.env
-.gitignore
-node_modules
-data
-test
-*.log
