@@ -80,6 +80,10 @@ BOOKKEEPING_DB=/path/to/my-bookkeeping.sqlite npm start
 
 本機預設只監聽 `127.0.0.1`，不強制登入；若設定 `NODE_ENV=production` 或將服務綁定到非本機網路位址，啟動時會要求設定 `APP_USERNAME`、`APP_PASSWORD` 和 `SESSION_SECRET`，未設定則拒絕啟動。
 
+## GitHub Pages（靜態預覽）
+
+GitHub Pages workflow 會發布 `public/`，因此頁面入口是 `public/index.html`，不會再以 repository 根目錄的 README 作為首頁。推送到 `main` 後，需在 repository 的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。GitHub Pages 只託管靜態檔案，不能執行 Node.js API 或 SQLite；要登入、記帳與同步，仍需部署後端並使用後端服務網址。
+
 ## 專案結構
 
 ```text

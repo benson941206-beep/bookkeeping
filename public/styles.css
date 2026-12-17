@@ -62,6 +62,21 @@ body.login-required .fab { display: none; }
 .login-error { min-height: 1.2em; margin: -8px 0; color: var(--expense); font-size: 0.9rem; }
 .login-card .primary-button { width: 100%; }
 .logout-button { white-space: nowrap; }
+.connection-banner {
+  width: min(1120px, calc(100% - 32px));
+  margin: 12px auto;
+  padding: 14px 18px;
+  border: 1px solid #f3d28b;
+  border-radius: 14px;
+  background: #fff8e7;
+  color: #704b0b;
+  line-height: 1.55;
+}
+body.dark .connection-banner {
+  border-color: #72531c;
+  background: #302719;
+  color: #f4d28e;
+}
 
 body {
   margin: 0;

@@ -725,6 +725,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadData();
     startCloudSync();
   } catch (error) {
+    document.body.classList.remove('auth-checking');
+    const banner = $('#connectionBanner');
+    banner.textContent = '此網址目前只提供靜態頁面，尚未連接記帳後端，因此無法載入或儲存資料。請部署並使用後端服務提供的網址。';
+    banner.hidden = false;
     showToast(`載入失敗：${error.message}`, true);
   }
 });
