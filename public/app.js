@@ -4,6 +4,7 @@ const state = {
   data: null,
   report: null,
   month: currentMonth(),
+  selectedDate: today(),
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -17,6 +18,32 @@ function currentMonth() {
 function today() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function formatDateLabel(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('zh-TW', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(new Date(year, month - 1, day));
+}
+
+async function changeCalendarMonth(offset) {
+  const [year, month] = state.month.split('-').map(Number);
+  const next = new Date(year, month - 1 + offset, 1);
+  const nextMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
+  const selectedDay = Number(state.selectedDate.slice(-2));
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+  state.month = nextMonth;
+  state.selectedDate = `${nextMonth}-${String(Math.min(selectedDay, lastDay)).padStart(2, '0')}`;
+  renderCalendar();
+  try {
+    await loadData();
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 
 function escapeHtml(value) {
@@ -34,11 +61,6 @@ function money(amount, currency = 'TWD') {
     return `NT$${value.toLocaleString('zh-TW', { maximumFractionDigits: value % 1 ? 2 : 0 })}`;
   }
   return `${currency} ${value.toLocaleString('zh-TW', { maximumFractionDigits: 2 })}`;
-}
-
-function signedMoney(tx) {
-  const sign = tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '⇄ ';
-  return `${sign}${money(tx.amount, tx.currency)}`;
 }
 
 function accountById(id) {
@@ -217,30 +239,69 @@ function applyBarWidths(root = document) {
   });
 }
 
+function renderCalendar() {
+  const [year, month] = state.month.split('-').map(Number);
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+  const cells = Array.from({ length: firstWeekday }, () => (
+    '<span class="calendar-empty" aria-hidden="true"></span>'
+  ));
+  const currentDate = today();
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = `${state.month}-${String(day).padStart(2, '0')}`;
+    const selected = date === state.selectedDate;
+    const classes = [
+      'calendar-day',
+      selected ? 'selected' : '',
+      date === currentDate ? 'today' : '',
+    ].filter(Boolean).join(' ');
+    cells.push(`
+      <button
+        class="${classes}"
+        type="button"
+        data-calendar-date="${date}"
+        aria-label="${year}年${month}月${day}日${date === currentDate ? '，今天' : ''}"
+        aria-pressed="${selected}"
+      >${day}</button>
+    `);
+  }
+
+  while (cells.length < cellCount) {
+    cells.push('<span class="calendar-empty" aria-hidden="true"></span>');
+  }
+
+  $('#calendarMonthLabel').textContent = `${year} 年 ${month} 月`;
+  $('#selectedDateLabel').textContent = formatDateLabel(state.selectedDate);
+  $('#calendarGrid').innerHTML = cells.join('');
+}
+
 function transactionHtml(tx) {
   const category = categoryById(tx.categoryId);
   const account = accountById(tx.accountId);
   const toAccount = accountById(tx.toAccountId);
-  const project = projectById(tx.projectId);
   const icon = tx.type === 'transfer' ? '⇄' : category?.icon || '🧾';
-  const title = tx.merchant || category?.name || (tx.type === 'transfer' ? '轉帳' : '未命名交易');
-  const metaParts = [
-    tx.date,
-    category?.name,
-    project?.name,
-    tx.type === 'transfer'
-      ? `${account?.name || ''} → ${toAccount?.name || ''}`
-      : account?.name,
-    ...(tx.tags || []).map((tag) => `#${tag}`),
-  ].filter(Boolean);
+  const title = tx.merchant || (tx.type === 'transfer' ? '帳戶轉帳' : category?.name || '未命名交易');
+  const accountLabels = tx.type === 'transfer'
+    ? [account?.name || '未知帳戶', toAccount?.name || '未知帳戶']
+    : [account?.name || '未知帳戶'];
+  const amountLabel = tx.type === 'income'
+    ? `+ ${money(tx.amount, tx.currency)}`
+    : tx.type === 'expense'
+      ? `− ${money(tx.amount, tx.currency)}`
+      : `⇄ ${money(tx.amount, tx.currency)}`;
+  const accountBubbles = accountLabels.map((label) => (
+    `<span class="transaction-account">${escapeHtml(label)}</span>`
+  )).join(tx.type === 'transfer' ? '<span class="transaction-account-arrow" aria-hidden="true">→</span>' : '');
   return `
     <button class="transaction-item" type="button" data-edit-transaction="${escapeHtml(tx.id)}">
       <span class="transaction-icon">${escapeHtml(icon)}</span>
-      <span>
-        <span class="transaction-title">${escapeHtml(title)}</span>
-        <span class="transaction-meta">${escapeHtml(metaParts.join(' · '))}</span>
+      <span class="transaction-title">${escapeHtml(title)}</span>
+      <span class="transaction-side ${tx.type === 'transfer' ? 'transfer-side' : ''}">
+        <span class="transaction-amount ${escapeHtml(tx.type)}">${escapeHtml(amountLabel)}</span>
+        <span class="transaction-accounts ${tx.type === 'transfer' ? 'transfer-accounts' : ''}">${accountBubbles}</span>
       </span>
-      <span class="transaction-amount ${escapeHtml(tx.type)}">${escapeHtml(signedMoney(tx))}</span>
     </button>
   `;
 }
@@ -275,12 +336,7 @@ function renderTransactions() {
     return;
   }
 
-  let lastDate = '';
-  $('#allTransactions').innerHTML = filtered.map((tx) => {
-    const heading = tx.date === lastDate ? '' : `<div class="date-heading">${escapeHtml(tx.date)}</div>`;
-    lastDate = tx.date;
-    return heading + transactionHtml(tx);
-  }).join('');
+  $('#allTransactions').innerHTML = filtered.map(transactionHtml).join('');
 }
 
 function renderProjects() {
@@ -407,7 +463,7 @@ function updateCategoryOptions(selected = '') {
 
 function render() {
   if (!state.data || !state.report) return;
-  $('#monthInput').value = state.month;
+  renderCalendar();
   $('#netWorth').textContent = money(state.data.netWorthInTWD);
   $('#heroHint').textContent = `${state.month} 已記 ${state.report.transactionCount} 筆，結餘 ${money(state.report.balance)}`;
   $('#monthIncome').textContent = money(state.report.income);
@@ -470,7 +526,7 @@ function openTransactionDialog(tx = null, template = null) {
   $('#transactionDialogTitle').textContent = tx ? '編輯交易' : template ? `使用範本：${template.name}` : '記一筆';
   form.elements.id.value = tx?.id || '';
   form.elements.amount.value = source.amount || '';
-  form.elements.date.value = tx?.date || today();
+  form.elements.date.value = tx?.date || state.selectedDate;
   form.elements.merchant.value = source.merchant || '';
   form.elements.tags.value = (source.tags || []).join(', ');
   form.elements.note.value = source.note || '';
@@ -566,9 +622,13 @@ function bindEvents() {
     if (projectButton) openProjectDialog(projectById(projectButton.dataset.editProject));
   });
 
-  $('#monthInput').addEventListener('change', async (event) => {
-    state.month = event.target.value || currentMonth();
-    try { await loadData(); } catch (error) { showToast(error.message, true); }
+  $('#calendarPrevButton').addEventListener('click', () => changeCalendarMonth(-1));
+  $('#calendarNextButton').addEventListener('click', () => changeCalendarMonth(1));
+  $('#calendarGrid').addEventListener('click', (event) => {
+    const dayButton = event.target.closest('[data-calendar-date]');
+    if (!dayButton) return;
+    state.selectedDate = dayButton.dataset.calendarDate;
+    renderCalendar();
   });
 
   ['searchInput', 'typeFilter', 'accountFilter', 'projectFilter'].forEach((id) => {
@@ -771,7 +831,6 @@ function downloadFile(filename, content, type) {
 
 async function initializeApp() {
   initTheme();
-  $('#monthInput').value = state.month;
   bindEvents();
   bindAuthEvents();
   try {

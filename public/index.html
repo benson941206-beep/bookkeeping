@@ -36,10 +36,6 @@
       </div>
     </div>
     <div class="header-actions">
-      <label class="month-picker">
-        <span>月份</span>
-        <input id="monthInput" type="month">
-      </label>
       <button id="logoutButton" class="secondary-button logout-button" type="button" hidden>登出</button>
       <button id="themeButton" class="icon-button" type="button" aria-label="切換深色模式">🌙</button>
     </div>
@@ -54,6 +50,25 @@
 
   <main>
     <section id="view-overview" class="view active">
+      <section class="panel calendar-panel" aria-label="選擇記帳日期">
+        <div class="calendar-header">
+          <div>
+            <h2>選擇記帳日期</h2>
+            <p class="muted">新增交易日期：<strong id="selectedDateLabel"></strong></p>
+          </div>
+          <div class="calendar-month">
+            <button id="calendarPrevButton" class="icon-button" type="button" aria-label="上個月">‹</button>
+            <strong id="calendarMonthLabel" aria-live="polite"></strong>
+            <button id="calendarNextButton" class="icon-button" type="button" aria-label="下個月">›</button>
+          </div>
+        </div>
+        <div class="calendar-weekdays" aria-hidden="true">
+          <span>日</span><span>一</span><span>二</span><span>三</span>
+          <span>四</span><span>五</span><span>六</span>
+        </div>
+        <div id="calendarGrid" class="calendar-grid" role="group" aria-label="選擇日期"></div>
+      </section>
+
       <div class="hero-card">
         <div>
           <p class="eyebrow">淨資產（換算台幣）</p>

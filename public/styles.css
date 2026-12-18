@@ -1,4 +1,5 @@
 :root {
+  font-size: 15px;
   color-scheme: light;
   --bg: #f2f5f1;
   --surface: #ffffff;
@@ -81,6 +82,7 @@ body.dark .connection-banner {
 body {
   margin: 0;
   min-height: 100vh;
+  font-size: 14px;
   background:
     radial-gradient(circle at 8% 0%, rgba(40, 167, 92, 0.10), transparent 28rem),
     radial-gradient(circle at 92% 12%, rgba(245, 189, 65, 0.06), transparent 24rem),
@@ -120,8 +122,6 @@ h2 { margin-bottom: 0.25rem; font-size: 1.12rem; }
 .brand p { margin: 2px 0 0; color: var(--muted); }
 
 .header-actions { display: flex; align-items: end; gap: 10px; }
-.month-picker { display: grid; gap: 5px; color: var(--muted); font-size: 0.82rem; font-weight: 700; }
-
 input, select, textarea {
   width: 100%;
   border: 1px solid var(--border);
@@ -256,6 +256,56 @@ body.dark .danger-button { background: #3a1717; color: #fca5a5; border-color: #7
 }
 .panel-heading p, .muted { color: var(--muted); margin-bottom: 0; }
 
+.calendar-panel { margin-top: 0; }
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.calendar-header h2 { margin-bottom: 4px; }
+.calendar-header p { font-size: 0.9rem; }
+.calendar-month { display: flex; align-items: center; gap: 10px; }
+.calendar-month strong { min-width: 100px; text-align: center; font-size: 1.05rem; }
+.calendar-month .icon-button { width: 40px; height: 40px; font-size: 1.4rem; }
+.calendar-weekdays, .calendar-grid {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calendar-weekdays {
+  margin-bottom: 6px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.calendar-weekdays span { padding: 5px 0; }
+.calendar-grid { row-gap: 4px; }
+.calendar-empty { min-height: 42px; }
+.calendar-day {
+  width: min(100%, 48px);
+  min-height: 42px;
+  justify-self: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-weight: 800;
+}
+.calendar-day:hover { background: var(--surface-2); }
+.calendar-day.today { box-shadow: inset 0 0 0 1px var(--primary); }
+.calendar-day.selected, .calendar-day.selected:hover {
+  background: var(--primary);
+  color: white;
+  box-shadow: none;
+}
+.calendar-day:focus-visible { outline: 3px solid rgba(23, 137, 74, 0.35); outline-offset: 2px; }
+body.dark .calendar-day.selected, body.dark .calendar-day.selected:hover { color: #fff; }
+
 .progress-track {
   height: 13px;
   overflow: hidden;
@@ -332,14 +382,55 @@ body.dark .danger-button { background: #3a1717; color: #fca5a5; border-color: #7
   background: var(--surface-2);
   font-size: 1.35rem;
 }
-.transaction-title { font-weight: 850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.transaction-meta { margin-top: 3px; color: var(--muted); font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.transaction-amount { font-weight: 900; white-space: nowrap; }
+.transaction-title {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.94rem;
+  font-weight: 850;
+}
+.transaction-side {
+  min-width: 0;
+  max-width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+}
+.transaction-amount { font-size: 0.9rem; font-weight: 900; white-space: nowrap; }
 .transaction-amount.income { color: var(--income); }
 .transaction-amount.expense { color: var(--expense); }
 .transaction-amount.transfer { color: var(--transfer); }
-.date-heading { margin: 20px 0 4px; color: var(--muted); font-size: 0.9rem; font-weight: 900; }
-.date-heading:first-child { margin-top: 0; }
+.transaction-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 100%;
+}
+.transaction-accounts.transfer-accounts { flex-wrap: nowrap; align-items: center; gap: 3px; }
+.transaction-account-arrow { flex: 0 0 auto; color: var(--muted); font-size: 0.72rem; }
+.transaction-account {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 9px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .empty-state {
   padding: 34px 18px;
   text-align: center;
@@ -501,25 +592,115 @@ body.dark .danger-button { background: #3a1717; color: #fca5a5; border-color: #7
 }
 
 @media (max-width: 600px) {
-  .app-header { align-items: start; padding-top: 20px; }
+  input, select, textarea { font-size: 16px; }
+  .login-screen { min-height: 100svh; padding: 16px; }
+  .login-card { padding: 24px; border-radius: 22px; }
+  .connection-banner { width: calc(100% - 24px); padding: 12px 14px; }
+
+  .app-header {
+    width: calc(100% - 24px);
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 0 12px;
+  }
+  .brand { flex: 1 1 auto; gap: 10px; }
   .brand p { display: none; }
-  .brand-mark { width: 46px; height: 46px; border-radius: 15px; }
-  .month-picker span { display: none; }
-  .month-picker input { width: 142px; }
+  .brand-mark { width: 44px; height: 44px; border-radius: 14px; }
+  .brand h1 { font-size: 1.4rem; }
+  .header-actions { width: auto; justify-content: flex-end; align-items: center; gap: 8px; }
+  .logout-button { min-height: 44px; padding: 9px 13px; }
+
+  .calendar-panel { padding: 14px; }
+  .calendar-header { flex-wrap: wrap; gap: 10px; }
+  .calendar-header > div:first-child { flex: 1 1 100%; }
+  .calendar-month { gap: 6px; margin-inline: auto; }
+  .calendar-month .icon-button { width: 42px; height: 42px; }
+  .calendar-weekdays, .calendar-grid { gap: 2px; }
+  .calendar-day { min-height: 40px; font-size: 0.9rem; }
+
   .main-nav {
     position: fixed;
-    left: 12px; right: 12px; bottom: 12px; top: auto;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    top: auto;
     width: auto;
     margin: 0;
+    padding: 4px;
     z-index: 40;
   }
-  .main-nav button { font-size: 0.86rem; padding-inline: 2px; }
-  main { margin-bottom: 150px; }
-  .fab { bottom: 92px; right: 18px; width: 58px; height: 58px; }
-  .hero-card { align-items: start; flex-direction: column; }
-  .panel { padding: 18px; }
+  .main-nav button {
+    min-height: 46px;
+    padding: 9px 2px;
+    font-size: clamp(0.72rem, 3.2vw, 0.86rem);
+    white-space: nowrap;
+  }
+  main {
+    width: calc(100% - 24px);
+    margin: 0 auto;
+    padding-bottom: calc(144px + env(safe-area-inset-bottom));
+  }
+  .fab {
+    right: max(18px, env(safe-area-inset-right));
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: 58px;
+    height: 58px;
+  }
+  .hero-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px;
+    border-radius: 24px;
+  }
+  .hero-card .primary-button { width: 100%; min-height: 46px; }
+  .stats-grid { gap: 10px; margin: 12px 0; }
+  .stat-card { min-width: 0; padding: 14px; border-radius: 18px; }
+  .stat-card span { font-size: 0.8rem; }
+  .stat-card strong {
+    font-size: clamp(1.05rem, 4.9vw, 1.35rem);
+    overflow-wrap: anywhere;
+  }
+  .panel { margin: 12px 0; padding: 16px; border-radius: 20px; }
+  .panel-heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .panel-heading > div { min-width: 0; }
+  .panel-heading > button { min-height: 42px; }
   .form-grid, .inline-form { grid-template-columns: 1fr; }
-  .transaction-item { grid-template-columns: 44px minmax(0, 1fr); }
-  .transaction-amount { grid-column: 2; }
-  .modal { padding: 19px; }
+  .settings-form, .action-row { gap: 8px; }
+  .action-row > * { min-height: 44px; }
+  .transaction-item {
+    grid-template-columns: 36px minmax(0, 1fr) minmax(0, auto);
+    gap: 8px;
+    padding: 11px 0;
+  }
+  .transaction-icon { width: 36px; height: 36px; border-radius: 12px; font-size: 1.1rem; }
+  .transaction-side { max-width: clamp(72px, 32vw, 128px); }
+  .transaction-side.transfer-side { max-width: clamp(108px, 36vw, 150px); }
+  .transaction-title { font-size: 0.9rem; }
+  .transaction-amount { font-size: 0.84rem; }
+  .transaction-account { padding: 3px 6px; font-size: 0.64rem; }
+  .trend-chart { min-height: 190px; gap: 6px; }
+  .trend-bars { height: 135px; gap: 4px; }
+  .trend-month { gap: 7px; font-size: 0.75rem; }
+  .modal {
+    width: calc(100% - 16px);
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .modal-heading { margin-bottom: 14px; }
+  .amount-field input { min-height: 58px; font-size: 1.75rem; }
+  .modal-actions { flex-wrap: wrap; }
+  .modal-actions button { min-height: 44px; }
+  .toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  .main-nav button { font-size: 0.7rem; }
+  .filters { grid-template-columns: 1fr; }
+  .filters input { grid-column: auto; }
+  .stat-card { padding: 12px; }
+  .hero-card { padding: 20px; }
 }
