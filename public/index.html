@@ -47,13 +47,12 @@
     <div>
       <p class="eyebrow">淨資產（換算台幣）</p>
       <strong id="netWorth">NT$0</strong>
-      <p id="heroHint">載入中…</p>
     </div>
   </section>
 
   <nav class="main-nav" aria-label="主要功能">
     <button type="button" data-view="overview" class="active">🏠 總覽</button>
-    <button type="button" data-view="transactions">🧾 明細</button>
+    <button type="button" data-view="projects">📌 專案總覽</button>
     <button id="navAddButton" class="nav-add-button" type="button" aria-label="新增一筆記帳" title="記一筆">＋</button>
     <button type="button" data-view="reports">📊 報表</button>
     <button type="button" data-view="accounts">👛 帳戶</button>
@@ -110,27 +109,15 @@
         <div class="progress-track"><div id="budgetProgress" class="progress-bar"></div></div>
       </section>
 
-      <div class="two-column">
-        <section class="panel">
-          <div class="panel-heading">
-            <div>
-              <h2>專案預算</h2>
-              <p>像旅行、裝修或日常開銷都能分開追蹤</p>
-            </div>
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>支出分類</h2>
+            <p>本月花最多的是哪一類？</p>
           </div>
-          <div id="projectSummary" class="stack-list"></div>
-        </section>
-
-        <section class="panel">
-          <div class="panel-heading">
-            <div>
-              <h2>支出分類</h2>
-              <p>本月花最多的是哪一類？</p>
-            </div>
-          </div>
-          <div id="categorySummary" class="stack-list"></div>
-        </section>
-      </div>
+        </div>
+        <div id="categorySummary" class="stack-list"></div>
+      </section>
 
       <section class="panel">
         <div class="panel-heading">
@@ -138,33 +125,21 @@
             <h2>當日紀錄</h2>
             <p>點一筆可以編輯或刪除</p>
           </div>
-          <button class="text-button" type="button" data-go-view="transactions">看全部 →</button>
+          <button class="text-button" type="button" data-go-view="accounts">查詢明細 →</button>
         </div>
         <div id="dayTransactions" class="transaction-list"></div>
       </section>
     </section>
 
-    <section id="view-transactions" class="view">
+    <section id="view-projects" class="view">
       <section class="panel">
         <div class="panel-heading">
           <div>
-            <h2>交易明細</h2>
-            <p id="transactionCountText">載入中…</p>
+            <h2>專案總覽</h2>
+            <p>查看各專案目前週期的支出與預算使用狀況</p>
           </div>
-          <button class="primary-button" type="button" data-add-transaction>＋ 新增</button>
         </div>
-        <div class="filters">
-          <input id="searchInput" type="search" placeholder="搜尋商家、標籤、備註…">
-          <select id="typeFilter" aria-label="交易類型">
-            <option value="">全部類型</option>
-            <option value="expense">支出</option>
-            <option value="income">收入</option>
-            <option value="transfer">轉帳</option>
-          </select>
-          <select id="accountFilter" aria-label="帳戶篩選"></select>
-          <select id="projectFilter" aria-label="專案篩選"></select>
-        </div>
-        <div id="allTransactions" class="transaction-list grouped"></div>
+        <div id="projectSummary" class="stack-list"></div>
       </section>
     </section>
 
@@ -240,6 +215,28 @@
           <div><h2>我的帳戶</h2><p>現金、銀行、信用卡、電子票證與多幣種帳戶</p></div>
         </div>
         <div id="accountList" class="account-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>查詢明細</h2>
+            <p id="transactionCountText">載入中…</p>
+          </div>
+          <button class="primary-button" type="button" data-add-transaction>＋ 新增</button>
+        </div>
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="搜尋商家、標籤、備註…">
+          <select id="typeFilter" aria-label="交易類型">
+            <option value="">全部類型</option>
+            <option value="expense">支出</option>
+            <option value="income">收入</option>
+            <option value="transfer">轉帳</option>
+          </select>
+          <select id="accountFilter" aria-label="帳戶篩選"></select>
+          <select id="projectFilter" aria-label="專案篩選"></select>
+        </div>
+        <div id="allTransactions" class="transaction-list grouped"></div>
       </section>
 
       <div class="two-column">

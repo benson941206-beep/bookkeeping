@@ -548,11 +548,15 @@ function renderAccounts() {
   $('#accountList').innerHTML = state.data.accounts.map((account) => `
     <button class="account-card" type="button" data-edit-account="${escapeHtml(account.id)}">
       <span class="account-icon">${escapeHtml(account.icon)}</span>
-      <h3>${escapeHtml(account.name)}</h3>
-      <p>${escapeHtml(typeLabel[account.type] || account.type)} · ${escapeHtml(account.currency)}</p>
-      <strong>${money(account.balance, account.currency)}</strong>
-      ${account.currency !== 'TWD' ? `<small>約 ${money(account.balanceInTWD)}</small>` : ''}
-      ${account.type === 'credit' ? `<small>可用額度 ${money(account.availableCredit, account.currency)} / ${money(account.creditLimit, account.currency)}</small>` : ''}
+      <span class="account-info">
+        <strong>${escapeHtml(account.name)}</strong>
+        <small>${escapeHtml(typeLabel[account.type] || account.type)} · ${escapeHtml(account.currency)}</small>
+      </span>
+      <span class="account-balance">
+        <strong>${money(account.balance, account.currency)}</strong>
+        ${account.currency !== 'TWD' ? `<small>約 ${money(account.balanceInTWD)}</small>` : ''}
+        ${account.type === 'credit' ? `<small>可用 ${money(account.availableCredit, account.currency)} / ${money(account.creditLimit, account.currency)}</small>` : ''}
+      </span>
     </button>
   `).join('');
 }
@@ -642,7 +646,6 @@ function render() {
   if (!state.data || !state.report) return;
   renderCalendar();
   $('#netWorth').textContent = money(state.data.netWorthInTWD);
-  $('#heroHint').textContent = `${state.month} 已記 ${state.report.transactionCount} 筆，結餘 ${money(state.report.balance)}`;
   $('#monthIncome').textContent = money(state.report.income);
   $('#monthExpense').textContent = money(state.report.expense);
   $('#monthBalance').textContent = money(state.report.balance);
