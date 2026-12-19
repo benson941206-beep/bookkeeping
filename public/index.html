@@ -41,15 +41,20 @@
         <p>把每一筆錢，都記得清清楚楚</p>
       </div>
     </div>
-    <div class="header-actions">
-      <button id="logoutButton" class="secondary-button logout-button" type="button" hidden>登出</button>
-      <button id="themeButton" class="icon-button" type="button" aria-label="切換深色模式">🌙</button>
-    </div>
   </header>
+
+  <section class="hero-card top-summary-card" aria-label="淨資產摘要">
+    <div>
+      <p class="eyebrow">淨資產（換算台幣）</p>
+      <strong id="netWorth">NT$0</strong>
+      <p id="heroHint">載入中…</p>
+    </div>
+  </section>
 
   <nav class="main-nav" aria-label="主要功能">
     <button type="button" data-view="overview" class="active">🏠 總覽</button>
     <button type="button" data-view="transactions">🧾 明細</button>
+    <button id="navAddButton" class="nav-add-button" type="button" aria-label="新增一筆記帳" title="記一筆">＋</button>
     <button type="button" data-view="reports">📊 報表</button>
     <button type="button" data-view="accounts">👛 帳戶</button>
   </nav>
@@ -74,15 +79,6 @@
         </div>
         <div id="calendarGrid" class="calendar-grid" role="group" aria-label="選擇日期"></div>
       </section>
-
-      <div class="hero-card">
-        <div>
-          <p class="eyebrow">淨資產（換算台幣）</p>
-          <strong id="netWorth">NT$0</strong>
-          <p id="heroHint">載入中…</p>
-        </div>
-        <button id="heroAddButton" class="primary-button" type="button">＋ 記一筆</button>
-      </div>
 
       <div class="stats-grid">
         <article class="stat-card income">
@@ -114,16 +110,6 @@
         <div class="progress-track"><div id="budgetProgress" class="progress-bar"></div></div>
       </section>
 
-      <section class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>範本快捷</h2>
-            <p>常用支出一鍵帶入，再確認金額即可</p>
-          </div>
-        </div>
-        <div id="templateList" class="chip-list"></div>
-      </section>
-
       <div class="two-column">
         <section class="panel">
           <div class="panel-heading">
@@ -149,12 +135,12 @@
       <section class="panel">
         <div class="panel-heading">
           <div>
-            <h2>最近紀錄</h2>
+            <h2>當日紀錄</h2>
             <p>點一筆可以編輯或刪除</p>
           </div>
           <button class="text-button" type="button" data-go-view="transactions">看全部 →</button>
         </div>
-        <div id="recentTransactions" class="transaction-list"></div>
+        <div id="dayTransactions" class="transaction-list"></div>
       </section>
     </section>
 
@@ -210,8 +196,48 @@
     <section id="view-accounts" class="view">
       <section class="panel">
         <div class="panel-heading">
+          <div><h2>快速操作</h2><p>常用管理與資料功能</p></div>
+        </div>
+        <div class="action-grid">
+          <button id="addAccountButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">👛</span><span>新增帳戶</span>
+          </button>
+          <button id="addProjectButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">📌</span><span>新增專案</span>
+          </button>
+          <button id="addCategoryButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">🏷️</span><span>新增分類</span>
+          </button>
+          <button id="openBudgetButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">🎯</span><span>每月預算</span>
+          </button>
+          <button id="exportCsvButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">📄</span><span>匯出 CSV</span>
+          </button>
+          <button id="exportJsonButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">💾</span><span>下載 JSON 備份</span>
+          </button>
+          <button id="importButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">📥</span><span>匯入 JSON 備份</span>
+          </button>
+          <button id="resetDemoButton" class="action-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">🔄</span><span>還原範例資料</span>
+          </button>
+          <button id="resetEmptyButton" class="action-tile danger-tile" type="button">
+            <span class="action-tile-icon" aria-hidden="true">🗑️</span><span>清空交易紀錄</span>
+          </button>
+          <button id="themeButton" class="action-tile" type="button">
+            <span id="themeButtonIcon" class="action-tile-icon" aria-hidden="true">🌙</span><span id="themeButtonLabel">切換日夜模式</span>
+          </button>
+          <button id="logoutButton" class="action-tile" type="button" hidden>
+            <span class="action-tile-icon" aria-hidden="true">🚪</span><span>登出</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
           <div><h2>我的帳戶</h2><p>現金、銀行、信用卡、電子票證與多幣種帳戶</p></div>
-          <button id="addAccountButton" class="primary-button" type="button">＋ 帳戶</button>
         </div>
         <div id="accountList" class="account-grid"></div>
       </section>
@@ -220,50 +246,20 @@
         <section class="panel">
           <div class="panel-heading">
             <div><h2>專案</h2><p>為旅行或特定目的設定預算</p></div>
-            <button id="addProjectButton" class="secondary-button" type="button">＋ 專案</button>
           </div>
           <div id="projectList" class="stack-list"></div>
         </section>
 
         <section class="panel">
-          <div class="panel-heading"><div><h2>分類</h2><p>新增你自己的收入或支出分類</p></div></div>
-          <form id="categoryForm" class="inline-form">
-            <input name="icon" maxlength="4" placeholder="🏷️" aria-label="分類圖示">
-            <input name="name" required maxlength="60" placeholder="分類名稱">
-            <select name="type" aria-label="分類類型">
-              <option value="expense">支出</option>
-              <option value="income">收入</option>
-            </select>
-            <button class="secondary-button" type="submit">新增</button>
-          </form>
+          <div class="panel-heading"><div><h2>分類</h2><p>管理收入與支出分類</p></div></div>
           <div id="categoryList" class="chip-list"></div>
         </section>
       </div>
 
-      <section class="panel">
-        <div class="panel-heading"><div><h2>設定與資料</h2><p>預算、匯出、備份與還原</p></div></div>
-        <form id="settingsForm" class="settings-form">
-          <label>每月總預算（台幣）
-            <input name="monthlyBudget" type="number" min="0" step="1" required>
-          </label>
-          <button class="secondary-button" type="submit">儲存預算</button>
-        </form>
-        <div class="action-row">
-          <button id="exportCsvButton" class="secondary-button" type="button">匯出 CSV</button>
-          <button id="exportJsonButton" class="secondary-button" type="button">下載 JSON 備份</button>
-          <label class="secondary-button link-button file-label">
-            匯入 JSON 備份
-            <input id="importInput" type="file" accept="application/json,.json" hidden>
-          </label>
-          <button id="resetDemoButton" class="secondary-button" type="button">還原範例資料</button>
-          <button id="resetEmptyButton" class="danger-button" type="button">清空交易紀錄</button>
-        </div>
-        <p class="muted">帳本資料存放於 Firebase Firestore，只能由登入中的帳號存取。建議定期下載 JSON 備份。</p>
-      </section>
+      <input id="importInput" type="file" accept="application/json,.json" hidden>
+      <p class="muted">帳本資料存放於 Firebase Firestore，只能由登入中的帳號存取。建議定期下載 JSON 備份。</p>
     </section>
   </main>
-
-  <button id="fabButton" class="fab" type="button" aria-label="新增交易">＋</button>
 
   <dialog id="transactionDialog" class="modal">
     <form id="transactionForm" method="dialog">
@@ -279,8 +275,31 @@
       </div>
       <input type="hidden" name="type" value="expense">
       <label class="amount-field">金額
-        <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0">
+        <input name="amount" type="text" inputmode="none" autocomplete="off" required placeholder="0" aria-describedby="amountCalculationResult">
       </label>
+      <div id="amountCalculator" class="amount-calculator" role="group" aria-label="金額計算鍵盤">
+        <div class="calculator-keypad">
+          <button type="button" data-calculator-key="7">7</button>
+          <button type="button" data-calculator-key="8">8</button>
+          <button type="button" data-calculator-key="9">9</button>
+          <button type="button" class="operator-key" data-calculator-key="÷" aria-label="除以">÷</button>
+          <button type="button" data-calculator-key="4">4</button>
+          <button type="button" data-calculator-key="5">5</button>
+          <button type="button" data-calculator-key="6">6</button>
+          <button type="button" class="operator-key" data-calculator-key="×" aria-label="乘以">×</button>
+          <button type="button" data-calculator-key="1">1</button>
+          <button type="button" data-calculator-key="2">2</button>
+          <button type="button" data-calculator-key="3">3</button>
+          <button type="button" class="operator-key" data-calculator-key="−" aria-label="減">−</button>
+          <button type="button" class="utility-key" data-calculator-action="clear">清除</button>
+          <button type="button" data-calculator-key="0">0</button>
+          <button type="button" data-calculator-key=".">.</button>
+          <button type="button" class="operator-key" data-calculator-key="+" aria-label="加">+</button>
+          <button type="button" class="utility-key" data-calculator-action="backspace" aria-label="刪除一位">⌫</button>
+          <button type="button" class="equals-key" data-calculator-action="equals">＝</button>
+        </div>
+        <p id="amountCalculationResult" class="calculator-result" aria-live="polite">輸入金額或使用下方鍵盤</p>
+      </div>
       <div class="form-grid">
         <label>日期<input name="date" type="date" required></label>
         <label><span id="accountLabel">帳戶</span><select name="accountId" required></select></label>
@@ -323,6 +342,10 @@
         </label>
         <label>幣別<input name="currency" maxlength="8" value="TWD"></label>
         <label>初始餘額<input name="initialBalance" type="number" step="0.01" value="0"></label>
+        <label id="currentBalanceField" hidden>調整目前金額
+          <input name="currentBalance" type="number" step="0.01">
+          <small class="muted">輸入調整後的實際餘額；差額只校正帳戶餘額，不列入收支報表。</small>
+        </label>
         <label>匯率（換算台幣）<input name="rateToTWD" type="number" min="0.0001" step="0.0001" value="1"></label>
         <label>信用額度（信用卡）<input name="creditLimit" type="number" min="0" step="1" value="0"></label>
         <label>圖示<input name="icon" maxlength="4" value="💵"></label>
@@ -349,12 +372,66 @@
         <label>預算（台幣）<input name="budget" type="number" min="0" step="1" value="0"></label>
         <label>圖示<input name="icon" maxlength="4" value="📌"></label>
         <label>顏色<input name="color" type="color" value="#06b6d4"></label>
+        <label>開始日期<input name="startDate" type="date"></label>
+        <label>結束日期（選填）<input name="endDate" type="date"></label>
+        <label class="checkbox-field">
+          <input name="recurring" type="checkbox">
+          重複專案
+        </label>
+        <label id="projectPeriodField" hidden>重複週期
+          <select name="period">
+            <option value="weekly">每週</option>
+            <option value="monthly">每月</option>
+            <option value="yearly">每年</option>
+          </select>
+        </label>
       </div>
       <div class="modal-actions">
         <button id="deleteProjectButton" class="danger-button" type="button" hidden>刪除</button>
         <span class="spacer"></span>
         <button class="secondary-button" type="button" data-close-dialog>取消</button>
         <button class="primary-button" type="submit">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="categoryDialog" class="modal">
+    <form id="categoryForm">
+      <div class="modal-heading">
+        <h2>新增分類</h2>
+        <button class="icon-button" type="button" data-close-dialog aria-label="關閉">✕</button>
+      </div>
+      <div class="form-grid">
+        <label>分類圖示<input name="icon" maxlength="4" placeholder="🏷️" aria-label="分類圖示"></label>
+        <label>分類名稱<input name="name" required maxlength="60" placeholder="分類名稱"></label>
+        <label>分類類型
+          <select name="type">
+            <option value="expense">支出</option>
+            <option value="income">收入</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <span class="spacer"></span>
+        <button class="secondary-button" type="button" data-close-dialog>取消</button>
+        <button class="primary-button" type="submit">新增</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="budgetDialog" class="modal">
+    <form id="settingsForm">
+      <div class="modal-heading">
+        <h2>每月預算</h2>
+        <button class="icon-button" type="button" data-close-dialog aria-label="關閉">✕</button>
+      </div>
+      <label>每月總預算（台幣）
+        <input name="monthlyBudget" type="number" min="0" step="1" required>
+      </label>
+      <div class="modal-actions">
+        <span class="spacer"></span>
+        <button class="secondary-button" type="button" data-close-dialog>取消</button>
+        <button class="primary-button" type="submit">儲存預算</button>
       </div>
     </form>
   </dialog>

@@ -63,6 +63,82 @@ function money(amount, currency = 'TWD') {
   return `${currency} ${value.toLocaleString('zh-TW', { maximumFractionDigits: 2 })}`;
 }
 
+function calculateAmount(expression) {
+  const normalized = expression.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-');
+  const tokens = [];
+  let position = 0;
+  while (position < normalized.length) {
+    if (/\s/.test(normalized[position])) {
+      position += 1;
+      continue;
+    }
+    const number = normalized.slice(position).match(/^(?:\d+(?:\.\d*)?|\.\d+)/);
+    if (number) {
+      tokens.push(Number(number[0]));
+      position += number[0].length;
+      continue;
+    }
+    if ('+-*/'.includes(normalized[position])) {
+      tokens.push(normalized[position]);
+      position += 1;
+      continue;
+    }
+    throw new Error('請輸入有效算式');
+  }
+  if (!tokens.length) throw new Error('請輸入金額');
+
+  let index = 0;
+  const parseFactor = () => {
+    const token = tokens[index];
+    if (token === '+' || token === '-') {
+      index += 1;
+      return (token === '-' ? -1 : 1) * parseFactor();
+    }
+    if (typeof token !== 'number') throw new Error('算式尚未完成');
+    index += 1;
+    return token;
+  };
+  const parseTerm = () => {
+    let result = parseFactor();
+    while (tokens[index] === '*' || tokens[index] === '/') {
+      const operator = tokens[index];
+      index += 1;
+      const right = parseFactor();
+      if (operator === '/' && right === 0) throw new Error('除數不可為 0');
+      result = operator === '*' ? result * right : result / right;
+    }
+    return result;
+  };
+  const parseExpression = () => {
+    let result = parseTerm();
+    while (tokens[index] === '+' || tokens[index] === '-') {
+      const operator = tokens[index];
+      index += 1;
+      const right = parseTerm();
+      result = operator === '+' ? result + right : result - right;
+    }
+    return result;
+  };
+
+  const result = parseExpression();
+  if (index !== tokens.length || !Number.isFinite(result)) throw new Error('請輸入有效算式');
+  return result;
+}
+
+function updateAmountCalculation() {
+  const expression = $('#transactionForm').elements.amount.value.trim();
+  const output = $('#amountCalculationResult');
+  if (!expression) {
+    output.textContent = '輸入金額或使用下方鍵盤';
+    return;
+  }
+  try {
+    output.textContent = `計算結果：${money(calculateAmount(expression))}`;
+  } catch (error) {
+    output.textContent = error.message;
+  }
+}
+
 function accountById(id) {
   return state.data?.accounts.find((item) => item.id === id);
 }
@@ -71,6 +147,81 @@ function categoryById(id) {
 }
 function projectById(id) {
   return state.data?.projects.find((item) => item.id === id);
+}
+
+function dateToUtc(value) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
+}
+
+function utcDateString(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addProjectCycles(date, period, count) {
+  const result = new Date(date);
+  if (period === 'weekly') {
+    result.setUTCDate(result.getUTCDate() + count * 7);
+  } else if (period === 'monthly') {
+    const targetMonth = result.getUTCMonth() + count;
+    const target = new Date(Date.UTC(result.getUTCFullYear(), targetMonth, 1));
+    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+    return target;
+  } else {
+    const targetYear = result.getUTCFullYear() + count;
+    const lastDay = new Date(Date.UTC(targetYear, result.getUTCMonth() + 1, 0)).getUTCDate();
+    result.setUTCFullYear(targetYear, result.getUTCMonth(), Math.min(date.getUTCDate(), lastDay));
+  }
+  return result;
+}
+
+function projectPeriod(project) {
+  const start = dateToUtc(project.startDate);
+  const end = dateToUtc(project.endDate);
+  if (!project.recurring && !start && !end && state.report?.month) {
+    const [year, month] = state.report.month.split('-').map(Number);
+    return {
+      start: `${state.report.month}-01`,
+      end: utcDateString(new Date(Date.UTC(year, month, 0))),
+    };
+  }
+  if (!project.recurring || !start) {
+    return { start: project.startDate || null, end: project.endDate || null };
+  }
+
+  const todayDate = dateToUtc(today());
+  const effectiveDate = end && todayDate > end ? end : todayDate;
+  let cycleCount;
+  if (project.period === 'weekly') {
+    cycleCount = Math.max(0, Math.floor((effectiveDate - start) / (7 * 86400000)));
+  } else if (project.period === 'yearly') {
+    cycleCount = Math.max(0, effectiveDate.getUTCFullYear() - start.getUTCFullYear());
+    if (effectiveDate >= start && addProjectCycles(start, 'yearly', cycleCount) > effectiveDate) cycleCount -= 1;
+  } else {
+    cycleCount = Math.max(0, (effectiveDate.getUTCFullYear() - start.getUTCFullYear()) * 12
+      + effectiveDate.getUTCMonth() - start.getUTCMonth());
+    if (effectiveDate >= start && addProjectCycles(start, 'monthly', cycleCount) > effectiveDate) cycleCount -= 1;
+  }
+
+  const cycleStart = addProjectCycles(start, project.period, cycleCount);
+  const nextCycleStart = addProjectCycles(start, project.period, cycleCount + 1);
+  const cycleEnd = new Date(nextCycleStart);
+  cycleEnd.setUTCDate(cycleEnd.getUTCDate() - 1);
+  return {
+    start: utcDateString(cycleStart),
+    end: end && end < cycleEnd ? utcDateString(end) : utcDateString(cycleEnd),
+  };
+}
+
+function projectSpent(project, period) {
+  return state.data.transactions
+    .filter((transaction) => transaction.projectId === project.id
+      && transaction.type === 'expense'
+      && (!period.start || transaction.date >= period.start)
+      && (!period.end || transaction.date <= period.end))
+    .reduce((sum, transaction) => sum + Number(transaction.baseAmount || 0), 0);
 }
 
 function showToast(message, isError = false) {
@@ -208,7 +359,7 @@ async function loadData() {
 }
 
 function setView(view) {
-  $$('.main-nav button').forEach((button) => {
+  $$('.main-nav [data-view]').forEach((button) => {
     button.classList.toggle('active', button.dataset.view === view);
   });
   $$('.view').forEach((section) => {
@@ -248,10 +399,23 @@ function renderCalendar() {
     '<span class="calendar-empty" aria-hidden="true"></span>'
   ));
   const currentDate = today();
+  const transactionTypesByDate = new Map();
+  for (const transaction of state.data.transactions) {
+    if (!transaction.date.startsWith(`${state.month}-`)) continue;
+    if (!transactionTypesByDate.has(transaction.date)) {
+      transactionTypesByDate.set(transaction.date, new Set());
+    }
+    transactionTypesByDate.get(transaction.date).add(transaction.type);
+  }
+  const typeLabels = { expense: '支出', income: '收入', transfer: '轉帳' };
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = `${state.month}-${String(day).padStart(2, '0')}`;
     const selected = date === state.selectedDate;
+    const transactionTypes = transactionTypesByDate.get(date) || new Set();
+    const markers = ['expense', 'income', 'transfer']
+      .filter((type) => transactionTypes.has(type));
+    const markerLabel = markers.length ? `，有${markers.map((type) => typeLabels[type]).join('、')}` : '';
     const classes = [
       'calendar-day',
       selected ? 'selected' : '',
@@ -262,9 +426,14 @@ function renderCalendar() {
         class="${classes}"
         type="button"
         data-calendar-date="${date}"
-        aria-label="${year}年${month}月${day}日${date === currentDate ? '，今天' : ''}"
+        aria-label="${year}年${month}月${day}日${date === currentDate ? '，今天' : ''}${markerLabel}"
         aria-pressed="${selected}"
-      >${day}</button>
+      >
+        <span class="calendar-day-number">${day}</span>
+        <span class="calendar-day-markers" aria-hidden="true">
+          ${markers.map((type) => `<span class="calendar-dot ${type}"></span>`).join('')}
+        </span>
+      </button>
     `);
   }
 
@@ -307,10 +476,10 @@ function transactionHtml(tx) {
 }
 
 function renderTransactions() {
-  const recent = state.data.transactions.slice(0, 8);
-  $('#recentTransactions').innerHTML = recent.length
-    ? recent.map(transactionHtml).join('')
-    : '<div class="empty-state">還沒有紀錄，點「記一筆」開始吧</div>';
+  const dailyTransactions = state.data.transactions.filter((tx) => tx.date === state.selectedDate);
+  $('#dayTransactions').innerHTML = dailyTransactions.length
+    ? dailyTransactions.map(transactionHtml).join('')
+    : '<div class="empty-state">當天還沒有紀錄，點「記一筆」開始吧</div>';
 
   const query = $('#searchInput').value.trim().toLowerCase();
   const type = $('#typeFilter').value;
@@ -340,16 +509,23 @@ function renderTransactions() {
 }
 
 function renderProjects() {
-  const spentByProject = new Map(state.report.byProject.map((item) => [item.key, item.total]));
   const html = state.data.projects.length ? state.data.projects.map((project) => {
-    const spent = spentByProject.get(project.id) || 0;
+    const period = projectPeriod(project);
+    const spent = projectSpent(project, period);
     const percent = project.budget > 0 ? Math.min(100, (spent / project.budget) * 100) : 0;
+    const cadenceLabel = project.recurring
+      ? { weekly: '每週重複', monthly: '每月重複', yearly: '每年重複' }[project.period] || '重複專案'
+      : '專案期間';
+    const dateLabel = period.start || period.end
+      ? `${period.start || '不限起日'} ～ ${period.end || '不限迄日'}`
+      : '未設定期間';
     return `
       <div>
         <div class="stack-item-head">
           <strong>${escapeHtml(project.icon)} ${escapeHtml(project.name)}</strong>
           <span>${money(spent)}${project.budget ? ` / ${money(project.budget)}` : ''}</span>
         </div>
+        <small class="muted">${escapeHtml(cadenceLabel)} · ${escapeHtml(dateLabel)}</small>
         <div class="mini-track"><div class="mini-bar" data-width="${percent}" style="background:${escapeHtml(project.color)}"></div></div>
       </div>
     `;
@@ -358,7 +534,8 @@ function renderProjects() {
   $('#projectList').innerHTML = state.data.projects.length ? state.data.projects.map((project) => `
     <button class="chip" type="button" data-edit-project="${escapeHtml(project.id)}">
       ${escapeHtml(project.icon)} ${escapeHtml(project.name)}
-      <small>${project.budget ? `預算 ${money(project.budget)}` : '未設預算'}</small>
+      <small>${project.recurring ? ({ weekly: '每週', monthly: '每月', yearly: '每年' }[project.period] || '重複') : '單次'}
+        · ${project.budget ? `預算 ${money(project.budget)}` : '未設預算'}</small>
     </button>
   `).join('') : '<div class="empty-state">還沒有專案</div>';
 }
@@ -478,15 +655,6 @@ function render() {
   progress.style.width = `${Math.min(100, state.report.budgetUsedPercent)}%`;
   progress.classList.toggle('over', state.report.budgetUsedPercent > 100);
 
-  $('#templateList').innerHTML = state.data.templates.length
-    ? state.data.templates.map((template) => `
-      <button class="chip" type="button" data-template="${escapeHtml(template.id)}">
-        ${escapeHtml(categoryById(template.categoryId)?.icon || '⚡')} ${escapeHtml(template.name)}
-        <small>${money(template.amount, accountById(template.accountId)?.currency || 'TWD')}</small>
-      </button>
-    `).join('')
-    : '<div class="empty-state">還沒有範本</div>';
-
   $('#categorySummary').innerHTML = barList(
     state.report.byCategory.slice(0, 5),
     (key) => `${categoryById(key)?.icon || '🧾'} ${categoryById(key)?.name || '未分類'}`,
@@ -519,13 +687,14 @@ function setTransactionType(type) {
   if (state.data) updateCategoryOptions();
 }
 
-function openTransactionDialog(tx = null, template = null) {
+function openTransactionDialog(tx = null) {
   const form = $('#transactionForm');
   form.reset();
-  const source = tx || template || {};
-  $('#transactionDialogTitle').textContent = tx ? '編輯交易' : template ? `使用範本：${template.name}` : '記一筆';
+  const source = tx || {};
+  $('#transactionDialogTitle').textContent = tx ? '編輯交易' : '記一筆';
   form.elements.id.value = tx?.id || '';
   form.elements.amount.value = source.amount || '';
+  updateAmountCalculation();
   form.elements.date.value = tx?.date || state.selectedDate;
   form.elements.merchant.value = source.merchant || '';
   form.elements.tags.value = (source.tags || []).join(', ');
@@ -540,7 +709,10 @@ function openTransactionDialog(tx = null, template = null) {
   if (source.categoryId) form.elements.categoryId.value = source.categoryId;
   $('#deleteTransactionButton').hidden = !tx;
   $('#transactionDialog').showModal();
-  window.setTimeout(() => form.elements.amount.focus(), 50);
+  window.setTimeout(() => {
+    form.elements.amount.focus();
+    form.elements.amount.setSelectionRange(form.elements.amount.value.length, form.elements.amount.value.length);
+  }, 50);
 }
 
 function openAccountDialog(account = null) {
@@ -552,6 +724,11 @@ function openAccountDialog(account = null) {
   form.elements.type.value = account?.type || 'cash';
   form.elements.currency.value = account?.currency || 'TWD';
   form.elements.initialBalance.value = account?.initialBalance ?? 0;
+  form.elements.initialBalance.disabled = Boolean(account);
+  form.elements.currentBalance.value = account?.balance ?? '';
+  form.elements.currentBalance.disabled = !account;
+  form.elements.currentBalance.required = Boolean(account);
+  $('#currentBalanceField').hidden = !account;
   form.elements.rateToTWD.value = account?.rateToTWD ?? 1;
   form.elements.creditLimit.value = account?.creditLimit ?? 0;
   form.elements.icon.value = account?.icon || '💵';
@@ -569,6 +746,11 @@ function openProjectDialog(project = null) {
   form.elements.budget.value = project?.budget ?? 0;
   form.elements.icon.value = project?.icon || '📌';
   form.elements.color.value = project?.color || '#06b6d4';
+  form.elements.startDate.value = project ? project.startDate || '' : today();
+  form.elements.endDate.value = project?.endDate || '';
+  form.elements.recurring.checked = Boolean(project?.recurring);
+  form.elements.period.value = project?.period || 'monthly';
+  $('#projectPeriodField').hidden = !form.elements.recurring.checked;
   $('#deleteProjectButton').hidden = !project;
   $('#projectDialog').showModal();
 }
@@ -590,7 +772,7 @@ async function handleSubmit(event, action, successMessage) {
 }
 
 function bindEvents() {
-  $$('.main-nav button').forEach((button) => {
+  $$('.main-nav [data-view]').forEach((button) => {
     button.addEventListener('click', () => setView(button.dataset.view));
   });
   document.addEventListener('click', (event) => {
@@ -609,18 +791,53 @@ function bindEvents() {
       if (tx) openTransactionDialog(tx);
     }
 
-    const templateButton = event.target.closest('[data-template]');
-    if (templateButton) {
-      const template = state.data.templates.find((item) => item.id === templateButton.dataset.template);
-      if (template) openTransactionDialog(null, template);
-    }
-
     const accountButton = event.target.closest('[data-edit-account]');
     if (accountButton) openAccountDialog(accountById(accountButton.dataset.editAccount));
 
     const projectButton = event.target.closest('[data-edit-project]');
     if (projectButton) openProjectDialog(projectById(projectButton.dataset.editProject));
   });
+
+  $('#amountCalculator').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const input = $('#transactionForm').elements.amount;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const action = button.dataset.calculatorAction;
+
+    if (action === 'clear') {
+      input.value = '';
+      input.setSelectionRange(0, 0);
+      input.focus({ preventScroll: true });
+    } else if (action === 'backspace') {
+      const deleteStart = start === end ? Math.max(0, start - 1) : start;
+      input.setRangeText('', deleteStart, end, 'end');
+      input.focus({ preventScroll: true });
+    } else if (action === 'equals') {
+      try {
+        const result = calculateAmount(input.value);
+        input.value = String(Math.round((result + Number.EPSILON) * 100) / 100);
+        input.setSelectionRange(input.value.length, input.value.length);
+        input.focus({ preventScroll: true });
+      } catch (error) {
+        $('#amountCalculationResult').textContent = error.message;
+        return;
+      }
+    } else {
+      const key = button.dataset.calculatorKey;
+      if (key === '.') {
+        const currentNumber = input.value.slice(0, start).split(/[+\-*/×÷−]/).pop();
+        if (currentNumber.includes('.')) return;
+        input.setRangeText(currentNumber ? '.' : '0.', start, end, 'end');
+      } else {
+        input.setRangeText(key, start, end, 'end');
+      }
+      input.focus({ preventScroll: true });
+    }
+    updateAmountCalculation();
+  });
+  $('#transactionForm').elements.amount.addEventListener('input', updateAmountCalculation);
 
   $('#calendarPrevButton').addEventListener('click', () => changeCalendarMonth(-1));
   $('#calendarNextButton').addEventListener('click', () => changeCalendarMonth(1));
@@ -629,6 +846,7 @@ function bindEvents() {
     if (!dayButton) return;
     state.selectedDate = dayButton.dataset.calendarDate;
     renderCalendar();
+    renderTransactions();
   });
 
   ['searchInput', 'typeFilter', 'accountFilter', 'projectFilter'].forEach((id) => {
@@ -636,10 +854,15 @@ function bindEvents() {
     $(`#${id}`).addEventListener('change', renderTransactions);
   });
 
-  $('#heroAddButton').addEventListener('click', () => openTransactionDialog());
-  $('#fabButton').addEventListener('click', () => openTransactionDialog());
+  $('#navAddButton').addEventListener('click', () => openTransactionDialog());
   $('#addAccountButton').addEventListener('click', () => openAccountDialog());
   $('#addProjectButton').addEventListener('click', () => openProjectDialog());
+  $('#addCategoryButton').addEventListener('click', () => {
+    $('#categoryForm').reset();
+    $('#categoryDialog').showModal();
+  });
+  $('#openBudgetButton').addEventListener('click', () => $('#budgetDialog').showModal());
+  $('#importButton').addEventListener('click', () => $('#importInput').click());
 
   $$('[data-tx-type]').forEach((button) => {
     button.addEventListener('click', () => setTransactionType(button.dataset.txType));
@@ -651,10 +874,19 @@ function bindEvents() {
   });
 
   $('#transactionForm').addEventListener('submit', (event) => {
+    let amount;
+    try {
+      amount = calculateAmount(event.target.elements.amount.value);
+      if (amount <= 0) throw new Error('金額必須大於 0');
+    } catch (error) {
+      event.preventDefault();
+      showToast(error.message, true);
+      return;
+    }
     const payload = formPayload(event.target);
     const id = payload.id;
     delete payload.id;
-    payload.amount = Number(payload.amount);
+    payload.amount = Math.round((amount + Number.EPSILON) * 100) / 100;
     payload.rateToTWD = Number(payload.rateToTWD || 1);
     payload.toAmount = payload.toAmount ? Number(payload.toAmount) : null;
     if (payload.type !== 'transfer') {
@@ -682,7 +914,12 @@ function bindEvents() {
     const payload = formPayload(event.target);
     const id = payload.id;
     delete payload.id;
-    payload.initialBalance = Number(payload.initialBalance || 0);
+    if (payload.initialBalance !== undefined) {
+      payload.initialBalance = Number(payload.initialBalance || 0);
+    }
+    if (payload.currentBalance !== undefined) {
+      payload.currentBalance = Number(payload.currentBalance);
+    }
     payload.rateToTWD = Number(payload.rateToTWD || 1);
     payload.creditLimit = Number(payload.creditLimit || 0);
     handleSubmit(event, () => api(id ? `/api/accounts/${encodeURIComponent(id)}` : '/api/accounts', {
@@ -707,10 +944,14 @@ function bindEvents() {
     const id = payload.id;
     delete payload.id;
     payload.budget = Number(payload.budget || 0);
+    payload.recurring = event.target.elements.recurring.checked;
     handleSubmit(event, () => api(id ? `/api/projects/${encodeURIComponent(id)}` : '/api/projects', {
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(payload),
     }), id ? '專案已更新' : '專案已新增');
+  });
+  $('#projectForm').elements.recurring.addEventListener('change', (event) => {
+    $('#projectPeriodField').hidden = !event.target.checked;
   });
 
   $('#deleteProjectButton').addEventListener('click', async () => {
@@ -732,6 +973,7 @@ function bindEvents() {
       await api('/api/categories', { method: 'POST', body: JSON.stringify(payload) });
       event.target.reset();
       await loadData();
+      $('#categoryDialog').close();
       showToast('分類已新增');
     } catch (error) { showToast(error.message, true); }
   });
@@ -745,6 +987,7 @@ function bindEvents() {
         body: JSON.stringify({ monthlyBudget: Number(payload.monthlyBudget || 0) }),
       });
       await loadData();
+      $('#budgetDialog').close();
       showToast('預算已儲存');
     } catch (error) { showToast(error.message, true); }
   });
@@ -807,7 +1050,8 @@ function bindEvents() {
   $('#themeButton').addEventListener('click', () => {
     const dark = document.body.classList.toggle('dark');
     localStorage.setItem('bookkeeping-theme', dark ? 'dark' : 'light');
-    $('#themeButton').textContent = dark ? '☀️' : '🌙';
+    $('#themeButtonIcon').textContent = dark ? '☀️' : '🌙';
+    $('#themeButtonLabel').textContent = dark ? '切換淺色模式' : '切換深色模式';
   });
 }
 
@@ -816,7 +1060,8 @@ function initTheme() {
   const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   const dark = saved ? saved === 'dark' : prefersDark;
   document.body.classList.toggle('dark', dark);
-  $('#themeButton').textContent = dark ? '☀️' : '🌙';
+  $('#themeButtonIcon').textContent = dark ? '☀️' : '🌙';
+  $('#themeButtonLabel').textContent = dark ? '切換淺色模式' : '切換深色模式';
 }
 
 function downloadFile(filename, content, type) {

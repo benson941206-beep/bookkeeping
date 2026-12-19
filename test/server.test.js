@@ -113,6 +113,55 @@ test('creating expense, income and transfer updates balances and report', async 
   });
 });
 
+test('account initial balance is immutable and current balance adjustments do not affect reports', async () => {
+  await withServer(async (base) => {
+    await json(base, '/api/reset', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'empty' }),
+    });
+
+    const account = await json(base, '/api/accounts', {
+      method: 'POST',
+      body: JSON.stringify({ name: '調整測試帳戶', type: 'bank', initialBalance: 1000 }),
+    });
+    assert.equal(account.response.status, 201);
+
+    const today = new Date();
+    const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const income = await json(base, '/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'income', date, amount: 150, accountId: account.payload.id, categoryId: 'cat_salary',
+      }),
+    });
+    assert.equal(income.response.status, 201);
+
+    const changeInitialBalance = await json(base, `/api/accounts/${account.payload.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ initialBalance: 1200 }),
+    });
+    assert.equal(changeInitialBalance.response.status, 400);
+
+    const adjustment = await json(base, `/api/accounts/${account.payload.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ currentBalance: 900 }),
+    });
+    assert.equal(adjustment.response.status, 200);
+    assert.equal(adjustment.payload.initialBalance, 1000);
+    assert.equal(adjustment.payload.balanceAdjustment, -250);
+
+    const state = await json(base, '/api/state');
+    const updatedAccount = state.payload.accounts.find((item) => item.id === account.payload.id);
+    assert.equal(updatedAccount.balance, 900);
+    assert.equal(updatedAccount.initialBalance, 1000);
+    assert.equal(state.payload.transactions.length, 1);
+
+    const report = await json(base, `/api/reports?month=${date.slice(0, 7)}`);
+    assert.equal(report.payload.income, 150);
+    assert.equal(report.payload.expense, 0);
+  });
+});
+
 test('validation rejects invalid transactions and protected account deletion', async () => {
   await withServer(async (base) => {
     const invalid = await json(base, '/api/transactions', {
@@ -134,6 +183,50 @@ test('validation rejects invalid transactions and protected account deletion', a
 
     const deleteAccount = await json(base, '/api/accounts/acc_bank', { method: 'DELETE' });
     assert.equal(deleteAccount.response.status, 409);
+  });
+});
+
+test('projects save recurrence settings and validate their date range', async () => {
+  await withServer(async (base) => {
+    const project = await json(base, '/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: '月度生活費',
+        budget: 12000,
+        recurring: true,
+        period: 'monthly',
+        startDate: '2026-12-01',
+        endDate: '2027-12-01',
+      }),
+    });
+    assert.equal(project.response.status, 201);
+    assert.equal(project.payload.recurring, true);
+    assert.equal(project.payload.period, 'monthly');
+    assert.equal(project.payload.startDate, '2026-12-01');
+    assert.equal(project.payload.endDate, '2027-12-01');
+
+    const invalidPeriod = await json(base, '/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: '錯誤週期', recurring: true, period: 'daily', startDate: '2026-12-01',
+      }),
+    });
+    assert.equal(invalidPeriod.response.status, 400);
+
+    const missingStartDate = await json(base, '/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({ name: '缺少起日', recurring: true, period: 'monthly' }),
+    });
+    assert.equal(missingStartDate.response.status, 400);
+
+    const invalidRange = await json(base, '/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: '錯誤期間', recurring: false, period: 'monthly',
+        startDate: '2026-12-02', endDate: '2026-12-01',
+      }),
+    });
+    assert.equal(invalidRange.response.status, 400);
   });
 });
 

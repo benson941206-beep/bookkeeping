@@ -220,7 +220,10 @@ function normalizeState(data = {}) {
 }
 
 function accountBalances(data) {
-  const balances = new Map(data.accounts.map((account) => [account.id, Number(account.initialBalance || 0)]));
+  const balances = new Map(data.accounts.map((account) => [
+    account.id,
+    Number(account.initialBalance || 0) + Number(account.balanceAdjustment || 0),
+  ]));
   for (const tx of data.transactions) {
     if (!balances.has(tx.accountId)) continue;
     if (tx.type === 'income') balances.set(tx.accountId, balances.get(tx.accountId) + Number(tx.amount || 0));
@@ -348,20 +351,37 @@ function findRequired(items, itemId, label) {
   return item;
 }
 
-function normalizeAccount(input, existing = {}) {
+function normalizeAccount(input, existing = {}, data) {
   const name = cleanString(input.name ?? existing.name, 60);
   if (!name) throw new StoreError('帳戶名稱不能空白');
   const type = cleanString(input.type ?? existing.type ?? 'cash', 20);
   if (!accountTypes.has(type)) throw new StoreError('帳戶類型不正確');
   const rateToTWD = Number(input.rateToTWD ?? existing.rateToTWD ?? 1);
   if (!Number.isFinite(rateToTWD) || rateToTWD <= 0) throw new StoreError('匯率必須大於 0');
+  const initialBalance = Number(existing.id
+    ? existing.initialBalance ?? 0
+    : input.initialBalance ?? 0);
+  if (
+    existing.id
+    && input.initialBalance !== undefined
+    && Number(input.initialBalance) !== initialBalance
+  ) throw new StoreError('初始餘額建立後不可修改，請使用調整目前金額');
+  let balanceAdjustment = Number(existing.balanceAdjustment || 0);
+  if (input.currentBalance !== undefined) {
+    if (!existing.id) throw new StoreError('請先建立帳戶，再調整目前金額');
+    const targetBalance = Number(input.currentBalance);
+    if (!Number.isFinite(targetBalance)) throw new StoreError('目前金額必須是有效數字');
+    const currentBalance = accountBalances(data).get(existing.id) || 0;
+    balanceAdjustment = roundMoney(balanceAdjustment + targetBalance - currentBalance);
+  }
   return {
     ...existing,
     id: existing.id || id('acc'),
     name,
     type,
     currency: cleanString(input.currency ?? existing.currency ?? 'TWD', 8).toUpperCase() || 'TWD',
-    initialBalance: roundMoney(Number(input.initialBalance ?? existing.initialBalance ?? 0)),
+    initialBalance: roundMoney(initialBalance),
+    balanceAdjustment,
     rateToTWD,
     creditLimit: nonNegativeNumber(input.creditLimit ?? existing.creditLimit ?? 0, '信用額度'),
     color: cleanString(input.color ?? existing.color ?? '#22c55e', 20),
@@ -388,6 +408,21 @@ function normalizeCategory(input, existing = {}) {
 function normalizeProject(input, existing = {}) {
   const name = cleanString(input.name ?? existing.name, 60);
   if (!name) throw new StoreError('專案名稱不能空白');
+  const startDateValue = input.startDate ?? existing.startDate ?? '';
+  const endDateValue = input.endDate ?? existing.endDate ?? '';
+  const startDate = startDateValue ? validateDate(startDateValue) : null;
+  const endDate = endDateValue ? validateDate(endDateValue) : null;
+  const recurring = input.recurring ?? existing.recurring ?? false;
+  if (typeof recurring !== 'boolean') throw new StoreError('重複專案設定不正確');
+  if (recurring && !startDate) throw new StoreError('重複專案必須設定開始日期');
+  if (endDate && !startDate) throw new StoreError('設定結束日期時必須設定開始日期');
+  if (startDate && endDate && endDate < startDate) {
+    throw new StoreError('結束日期不可早於開始日期');
+  }
+  const period = cleanString(input.period ?? existing.period ?? 'monthly', 20);
+  if (!['weekly', 'monthly', 'yearly'].includes(period)) {
+    throw new StoreError('專案重複週期不正確');
+  }
   return {
     ...existing,
     id: existing.id || id('project'),
@@ -395,6 +430,10 @@ function normalizeProject(input, existing = {}) {
     budget: nonNegativeNumber(input.budget ?? existing.budget ?? 0, '專案預算'),
     color: cleanString(input.color ?? existing.color ?? '#06b6d4', 20),
     icon: cleanString(input.icon ?? existing.icon ?? '📌', 8),
+    recurring,
+    period,
+    startDate,
+    endDate,
   };
 }
 
@@ -559,7 +598,7 @@ async function mutateCollection(resource, resourceId, method, body) {
     }
 
     const definitions = {
-      accounts: { items: data.accounts, normalize: normalizeAccount },
+      accounts: { items: data.accounts, normalize: (input, existing) => normalizeAccount(input, existing, data) },
       categories: { items: data.categories, normalize: normalizeCategory },
       projects: { items: data.projects, normalize: normalizeProject },
       templates: { items: data.templates, normalize: normalizeTemplate },
